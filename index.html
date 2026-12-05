@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Coach Felipe Elite Training</title>
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
 
@@ -127,6 +127,16 @@
     </div>
   </section>
 
+  <!-- PARENT REVIEWS -->
+  <section class="testimonials-home reveal" id="reviews">
+    <h2 class="section-title">What parents say</h2>
+    <div class="testi-grid" id="reviewsGrid"></div>
+    <p class="reviews-empty" id="reviewsEmpty">Trained with Coach Felipe? Be the first parent to leave a review.</p>
+    <div style="text-align: center; margin-top: 24px;">
+      <button type="button" class="cta-btn" onclick="openReview()">Leave a review</button>
+    </div>
+  </section>
+
   <!-- PHOTO SHOWCASE -->
   <section class="gallery-section reveal">
     <h2 class="section-title">Moments on the field</h2>
@@ -228,6 +238,59 @@
   </div>
 </div>
 
-<script src="script.js?v=9"></script>
+<!-- REVIEW MODAL -->
+<div class="modal" id="reviewModal">
+  <div class="modal-box">
+    <div id="reviewStep1">
+      <div class="modal-title">Leave a review</div>
+      <p class="step2-hint">Coach Felipe reads every review before it goes on the site.</p>
+      <form id="reviewForm" onsubmit="submitReview(event)">
+        <input type="text" id="reviewWebsite" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
+        <div class="form-row">
+          <div class="form-grp">
+            <label for="reviewName">Your first name</label>
+            <input type="text" id="reviewName" placeholder="Maria" maxlength="40" required>
+          </div>
+          <div class="form-grp">
+            <label for="reviewPlayer">Player (optional)</label>
+            <input type="text" id="reviewPlayer" placeholder="e.g., Mom of a U-10 player" maxlength="60">
+          </div>
+        </div>
+        <div class="form-grp">
+          <label id="starsLabel">Rating</label>
+          <div class="star-picker" role="radiogroup" aria-labelledby="starsLabel">
+            <input type="radio" name="reviewStars" id="star5" value="5" checked><label for="star5" title="5 stars">★</label>
+            <input type="radio" name="reviewStars" id="star4" value="4"><label for="star4" title="4 stars">★</label>
+            <input type="radio" name="reviewStars" id="star3" value="3"><label for="star3" title="3 stars">★</label>
+            <input type="radio" name="reviewStars" id="star2" value="2"><label for="star2" title="2 stars">★</label>
+            <input type="radio" name="reviewStars" id="star1" value="1"><label for="star1" title="1 star">★</label>
+          </div>
+        </div>
+        <div class="form-grp">
+          <label for="reviewText">Your review</label>
+          <textarea id="reviewText" maxlength="800" required placeholder="How has training helped your player?" style="width: 100%; padding: 12px 14px; background: rgba(255,255,255,0.08); border: 1px solid rgba(198,255,61,0.2); border-radius: 8px; font-family: 'Manrope', sans-serif; color: #E7E9EC; font-size: 14px; resize: vertical; min-height: 110px;"></textarea>
+        </div>
+        <div class="form-grp">
+          <label for="reviewEmail">Email (optional, never shown)</label>
+          <input type="email" id="reviewEmail" placeholder="you@email.com" maxlength="120">
+        </div>
+        <label class="review-consent"><input type="checkbox" id="reviewConsent" required> It's okay to show my first name and review on this website.</label>
+        <div class="modal-actions">
+          <button type="submit" class="send-btn">Send review</button>
+          <button type="button" class="cancel-btn" onclick="closeReview()">Cancel</button>
+        </div>
+      </form>
+    </div>
+    <div id="reviewDone" style="display:none">
+      <div class="modal-title">Thank you!</div>
+      <div class="booking-confirmed" id="reviewDoneMsg" style="display:block;"></div>
+      <div class="modal-actions">
+        <button type="button" class="cancel-btn" onclick="closeReview()" style="width: 100%;">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="script.js?v=10"></script>
 </body>
 </html>

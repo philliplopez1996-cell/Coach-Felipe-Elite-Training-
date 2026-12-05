@@ -488,3 +488,117 @@
     });
   }, { threshold: 0.15 });
   document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+  // ====== PARENT REVIEWS ======
+  // Approved reviews come from the "Reviews" tab of the bookings sheet (via BOOKING_API).
+  // New reviews are saved there with Approved = "no" until the coach switches it to "yes".
+  function renderReviews(list) {
+    const grid = document.getElementById('reviewsGrid');
+    const empty = document.getElementById('reviewsEmpty');
+    if (!grid) return;
+    grid.innerHTML = '';
+    (list || []).slice(0, 9).forEach(r => {
+      const card = document.createElement('div');
+      card.className = 'testi-card';
+      const stars = document.createElement('div');
+      stars.className = 'stars';
+      const n = Math.max(1, Math.min(5, parseInt(r.stars, 10) || 5));
+      stars.textContent = '★'.repeat(n) + '☆'.repeat(5 - n);
+      stars.setAttribute('aria-label', n + ' out of 5 stars');
+      const text = document.createElement('p');
+      text.className = 'review-text';
+      text.textContent = '“' + String(r.text || '') + '”';
+      const who = document.createElement('div');
+      who.className = 'testi-author';
+      who.textContent = String(r.name || 'Parent') + (r.player ? ' · ' + r.player : '');
+      card.append(stars, text, who);
+      grid.appendChild(card);
+    });
+    if (empty) empty.style.display = grid.children.length ? 'none' : '';
+  }
+  if (document.getElementById('reviewsGrid')) {
+    renderReviews([]);
+    if (BOOKING_API) {
+      fetch(BOOKING_API + '?type=reviews&t=' + Date.now(), { cache: 'no-store' })
+        .then(res => res.json())
+        .then(d => renderReviews(d.reviews || []))
+        .catch(() => {});
+    }
+  }
+
+  function openReview() {
+    document.getElementById('reviewModal').classList.add('show');
+  }
+  function closeReview() {
+    document.getElementById('reviewModal').classList.remove('show');
+    setTimeout(() => {
+      document.getElementById('reviewStep1').style.display = '';
+      document.getElementById('reviewDone').style.display = 'none';
+    }, 300);
+  }
+  document.getElementById('reviewModal')?.addEventListener('click', function(e) {
+    if (e.target === this) closeReview();
+  });
+
+  function submitReview(e) {
+    e.preventDefault();
+    const form = document.getElementById('reviewForm');
+    const btn = form.querySelector('.send-btn');
+    const data = {
+      type: 'review',
+      name: document.getElementById('reviewName').value.trim(),
+      player: document.getElementById('reviewPlayer').value.trim(),
+      stars: (form.querySelector('input[name="reviewStars"]:checked') || {}).value || '5',
+      text: document.getElementById('reviewText').value.trim(),
+      email: document.getElementById('reviewEmail').value.trim(),
+      consent: document.getElementById('reviewConsent').checked,
+      website: document.getElementById('reviewWebsite').value
+    };
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+
+    const done = () => {
+      document.getElementById('reviewDoneMsg').textContent = "✓ Thanks, " + data.name + "! Coach Felipe will read your review and it'll appear here once it's approved.";
+      document.getElementById('reviewStep1').style.display = 'none';
+      document.getElementById('reviewDone').style.display = 'block';
+      form.reset();
+      btn.disabled = false;
+      btn.textContent = 'Send review';
+    };
+    const fail = () => {
+      btn.disabled = false;
+      btn.textContent = 'Try again';
+      alertInline(form, 'Something went wrong sending your review. Please try again.');
+    };
+    const viaEmail = () => {
+      if (data.website) return Promise.resolve();
+      return fetch('https://formsubmit.co/ajax/' + BOOKING_EMAIL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          _subject: 'New review from ' + data.name + ' (' + data.stars + ' stars)',
+          Name: data.name, Player: data.player || '(not given)', Stars: data.stars,
+          Review: data.text, Email: data.email || '(not given)', 'OK to show on site': data.consent ? 'yes' : 'no'
+        })
+      }).then(res => { if (!res.ok) throw new Error('failed'); });
+    };
+
+    if (BOOKING_API) {
+      fetch(BOOKING_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data) })
+        .then(res => res.json())
+        .then(r => { if (r && r.ok) done(); else throw new Error('rejected'); })
+        .catch(() => viaEmail().then(done, fail));
+    } else {
+      viaEmail().then(done, fail);
+    }
+  }
+  function alertInline(form, msg) {
+    let el = form.querySelector('.form-error');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'step2-hint form-error';
+      el.setAttribute('role', 'alert');
+      form.querySelector('.modal-actions').before(el);
+    }
+    el.textContent = msg;
+  }

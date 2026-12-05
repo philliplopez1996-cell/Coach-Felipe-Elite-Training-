@@ -1285,3 +1285,51 @@
       border-radius: 50%;
       background: #FF6B6B;
     }
+
+    /* ====== Parent reviews ====== */
+    #reviewsGrid .testi-card { cursor: default; }
+    #reviewsGrid .testi-card:hover { transform: translateY(-4px); }
+    .review-text {
+      font-size: 14px;
+      color: #E7E9EC;
+      font-style: italic;
+      line-height: 1.6;
+      margin-bottom: 12px;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+    .reviews-empty {
+      text-align: center;
+      color: #c9d1d9;
+      font-size: 14px;
+      margin: 4px auto 0;
+      max-width: 520px;
+    }
+    .star-picker {
+      display: inline-flex;
+      flex-direction: row-reverse;
+      gap: 4px;
+    }
+    .star-picker input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .star-picker label {
+      font-size: 30px;
+      line-height: 1;
+      color: rgba(255,255,255,0.2);
+      cursor: pointer;
+      transition: color 0.15s, transform 0.15s;
+    }
+    .star-picker input:checked ~ label,
+    .star-picker label:hover,
+    .star-picker label:hover ~ label { color: var(--lime); }
+    .star-picker input:focus-visible + label { outline: 2px solid var(--lime); outline-offset: 2px; border-radius: 4px; }
+    .review-consent {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      font-size: 13px;
+      color: #c9d1d9;
+      margin: 4px 0 18px;
+      line-height: 1.5;
+      cursor: pointer;
+    }
+    .review-consent input { margin-top: 3px; accent-color: var(--lime); width: 16px; height: 16px; flex: none; }

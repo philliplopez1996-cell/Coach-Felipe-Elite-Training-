@@ -14,6 +14,11 @@
  *     so every parent sees which slots are free, pending or booked.
  *   - To lock in a session, change its Status to "booked". To free it, "cancelled".
  *   - You can also add rows by hand, e.g. 2026-12-12 | 9:30 | booked.
+ *   - Parent reviews land in the "Reviews" tab with Approved = "no" and you get an
+ *     email. Change Approved to "yes" and the review shows on the website.
+ *
+ * After pasting a NEW version of this file: Deploy > Manage deployments > edit (pencil)
+ * > Version: New version > Deploy. The Web app URL stays the same.
  */
 
 // Where booking emails go. Leave '' to use the sheet owner's email.
@@ -23,6 +28,8 @@ const SHEET_NAME = ''; // '' = first tab
 const COLS = ['Date', 'Time', 'Status', 'Plan', "Kid's name", "Kid's age", 'Position(s)',
   "Parent's name", "Parent's phone", "Parent's email", 'Notes', 'Requested at'];
 const ACTIVE = ['pending', 'booked'];
+const REVIEWS_TAB = 'Reviews';
+const REVIEW_COLS = ['Approved', 'First name', 'Player', 'Stars', 'Review', 'Email (private)', 'Submitted'];
 
 function getSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -46,6 +53,74 @@ function setup() {
     SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('cancelled').setFontColor('#999999').setRanges([c]).build(),
   ]);
   sh.autoResizeColumns(1, COLS.length);
+  setupReviews_();
+}
+
+function getReviewsSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName(REVIEWS_TAB) || setupReviews_();
+}
+
+function setupReviews_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ss.getSheetByName(REVIEWS_TAB) || ss.insertSheet(REVIEWS_TAB);
+  sh.getRange(1, 1, 1, REVIEW_COLS.length).setValues([REVIEW_COLS]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  sh.getRange('A2:A').setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(['no', 'yes'], true).setAllowInvalid(false).build());
+  const a = sh.getRange('A2:A');
+  sh.setConditionalFormatRules([
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('yes').setBackground('#D9F7C4').setRanges([a]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('no').setBackground('#FFF3C4').setRanges([a]).build(),
+  ]);
+  sh.setColumnWidth(5, 420);
+  sh.getRange('E:E').setWrap(true);
+  return sh;
+}
+
+/** Approved reviews only, newest first — first name, player, stars and text. Never the email. */
+function approvedReviews_() {
+  const sh = getReviewsSheet_();
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, REVIEW_COLS.length).getDisplayValues()
+    .filter(r => String(r[0]).trim().toLowerCase() === 'yes' && String(r[4]).trim())
+    .map(r => ({
+      name: String(r[1]).trim().replace(/^'/, ''),
+      player: String(r[2]).trim().replace(/^'/, ''),
+      stars: Math.max(1, Math.min(5, parseInt(r[3], 10) || 5)),
+      text: String(r[4]).trim().replace(/^'/, ''),
+      date: String(r[6]).trim(),
+    }))
+    .reverse();
+}
+
+function handleReview_(d) {
+  const text = String(d.text || '').trim();
+  const name = String(d.name || '').trim();
+  if (!text || !name) return json_({ ok: false, error: 'missing name or review' });
+  if (!d.consent) return json_({ ok: false, error: 'no consent' });
+  const stars = Math.max(1, Math.min(5, parseInt(d.stars, 10) || 5));
+  getReviewsSheet_().appendRow([
+    'no', safe_(name.slice(0, 40)), safe_(String(d.player || '').slice(0, 60)), stars,
+    safe_(text.slice(0, 800)), safe_(String(d.email || '').slice(0, 120)),
+    Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd h:mm a'),
+  ]);
+  try {
+    MailApp.sendEmail({
+      to: NOTIFY_EMAIL || Session.getEffectiveUser().getEmail(),
+      subject: 'New review from ' + name + ' (' + stars + ' stars) — needs your approval',
+      body: [
+        name + (d.player ? ' — ' + d.player : '') + ' — ' + '★'.repeat(stars),
+        '',
+        text,
+        '',
+        'To show it on the website, open the Reviews tab and change Approved to "yes".',
+        SpreadsheetApp.getActiveSpreadsheet().getUrl(),
+      ].join('\n'),
+    });
+  } catch (err) { /* saved even if the email fails */ }
+  return json_({ ok: true });
 }
 
 // ---- helpers ----
@@ -99,8 +174,9 @@ function activeSlots_() {
   return out;
 }
 
-// ---- website reads slot statuses (no personal info) ----
-function doGet() {
+// ---- website reads slot statuses or approved reviews (no private info) ----
+function doGet(e) {
+  if (e && e.parameter && e.parameter.type === 'reviews') return json_({ reviews: approvedReviews_() });
   return json_({ slots: activeSlots_() });
 }
 
@@ -109,6 +185,7 @@ function doPost(e) {
   let d;
   try { d = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'bad request' }); }
   if (d.website) return json_({ ok: true }); // hidden spam-trap field was filled in
+  if (d.type === 'review') return handleReview_(d);
 
   const date = normDate_(d.date), time = normTime_(d.time);
   if (!date || !time) return json_({ ok: false, error: 'missing date or time' });
