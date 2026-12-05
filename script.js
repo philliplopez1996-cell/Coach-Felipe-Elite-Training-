@@ -44,6 +44,35 @@
     }
     return slots;
   }
+  // ====== SLOT STATUS (free / pending / booked) ======
+  // Statuses come from bookings.json in this repo. Each entry is one slot:
+  //   { "date": "2026-12-12", "time": "09:30", "status": "pending" }
+  // status is "pending" (request in, not confirmed) or "booked" (locked in).
+  // Any slot not listed is free. Times use 24-hour HH:MM (1:45 PM = "13:45").
+  // Never put kids' or parents' names in this file — it is public.
+  const slotStatus = {};
+  const liveCalendars = [];
+  function dateKey(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function timeKey(mins) {
+    return String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
+  }
+  function getSlotStatus(date, mins) {
+    return slotStatus[dateKey(date) + ' ' + timeKey(mins)] || 'free';
+  }
+  fetch('bookings.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(res => res.ok ? res.json() : { slots: [] })
+    .then(data => {
+      (data.slots || []).forEach(s => {
+        if (!s || !s.date || !s.time) return;
+        const st = String(s.status || '').toLowerCase();
+        if (st === 'pending' || st === 'booked') slotStatus[s.date + ' ' + s.time] = st;
+      });
+      liveCalendars.forEach(fn => fn());
+    })
+    .catch(() => {});
+
   function formatTime(mins) {
     const h = Math.floor(mins / 60), m = mins % 60;
     const ampm = h >= 12 ? 'PM' : 'AM';
@@ -75,7 +104,8 @@
         const isPast = date < today;
         const isSelected = date.getTime() === selectedDate.getTime();
         const isToday = date.getTime() === today.getTime();
-        cells += `<button type="button" class="cal-day${isPast ? ' disabled' : ''}${isSelected ? ' selected' : ''}${isToday && !isSelected ? ' today' : ''}" ${isPast ? 'disabled' : ''} data-d="${d}">${d}</button>`;
+        const isFull = !isPast && getDaySlots().every(m => getSlotStatus(date, m) !== 'free');
+        cells += `<button type="button" class="cal-day${isPast ? ' disabled' : ''}${isFull ? ' full' : ''}${isSelected ? ' selected' : ''}${isToday && !isSelected ? ' today' : ''}" ${isPast ? 'disabled' : ''} data-d="${d}"${isFull ? ' aria-label="' + d + ', fully booked"' : ''}>${d}</button>`;
       }
 
       let slots = getDaySlots();
@@ -85,9 +115,19 @@
         slots = slots.filter(mins => mins >= nowMin + MIN_NOTICE_MINUTES);
       }
       const dateLabel = selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+      const STATUS_LABEL = { free: 'Free', pending: 'Pending', booked: 'Booked' };
       const slotsHtml = slots.length
-        ? slots.map(mins => `<button type="button" class="cal-slot" data-mins="${mins}">${formatTime(mins)}</button>`).join('')
+        ? slots.map(mins => {
+            const st = getSlotStatus(selectedDate, mins);
+            const taken = st !== 'free';
+            return `<button type="button" class="cal-slot status-${st}" data-mins="${mins}" ${taken ? 'disabled' : ''} aria-label="${formatTime(mins)}, ${STATUS_LABEL[st]}">${formatTime(mins)}<span class="slot-tag">${STATUS_LABEL[st]}</span></button>`;
+          }).join('')
         : '<div class="step2-hint">No more open times today — pick another day.</div>';
+      const legendHtml = `<div class="cal-legend">
+          <span><i class="dot dot-free"></i>Free</span>
+          <span><i class="dot dot-pending"></i>Pending</span>
+          <span><i class="dot dot-booked"></i>Booked</span>
+        </div>`;
 
       container.innerHTML = `
         <div class="cal-header">
@@ -97,7 +137,8 @@
         </div>
         <div class="cal-grid">${cells}</div>
         <div class="cal-slots">
-          <div class="cal-slots-label">Open times — ${dateLabel}</div>
+          <div class="cal-slots-label">Times — ${dateLabel}</div>
+          ${legendHtml}
           <div class="cal-slots-grid">${slotsHtml}</div>
         </div>
       `;
@@ -118,7 +159,7 @@
           render();
         });
       });
-      container.querySelectorAll('.cal-slot').forEach(btn => {
+      container.querySelectorAll('.cal-slot:not([disabled])').forEach(btn => {
         btn.addEventListener('click', () => {
           renderConfirm(dateLabel, formatTime(parseInt(btn.dataset.mins, 10)));
         });
@@ -145,6 +186,9 @@
       container.querySelector('.cal-back-btn').addEventListener('click', render);
     }
     render();
+    liveCalendars.push(() => {
+      if (document.body.contains(container) && container.querySelector('.cal-grid')) render();
+    });
   }
 
   // Sidebar "Calendar" — schedule preview with a book-this-slot shortcut
