@@ -12,6 +12,7 @@
   }
   function closeModal() {
     document.getElementById('bookingModal').classList.remove('show');
+    if (typeof preselectedPick !== 'undefined') preselectedPick = null;
     // Reset back to the intake form after the close animation finishes
     setTimeout(() => {
       document.getElementById('bookingStep1').style.display = '';
@@ -45,12 +46,16 @@
     return slots;
   }
   // ====== SLOT STATUS (free / pending / booked) ======
-  // Statuses come from bookings.json in this repo. Each entry is one slot:
-  //   { "date": "2026-12-12", "time": "09:30", "status": "pending" }
-  // status is "pending" (request in, not confirmed) or "booked" (locked in).
-  // Any slot not listed is free. Times use 24-hour HH:MM (1:45 PM = "13:45").
-  // Never put kids' or parents' names in this file — it is public.
-  const slotStatus = {};
+  // Statuses come from two places, merged:
+  //   1. The "Coach Felipe Bookings" Google Sheet, through BOOKING_API (see
+  //      google-apps-script/Code.gs). Website requests land there as pending;
+  //      the coach changes Status to booked or cancelled from the Sheets app.
+  //   2. bookings.json in this repo (optional manual list), entries like
+  //      { "date": "2026-12-12", "time": "09:30", "status": "booked" }
+  // Only date, time and status are ever read — never names or phone numbers.
+  // Paste the Apps Script Web app URL here once it's deployed:
+  const BOOKING_API = '';
+  let slotStatus = {};
   const liveCalendars = [];
   function dateKey(d) {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -59,19 +64,34 @@
     return String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
   }
   function getSlotStatus(date, mins) {
-    return slotStatus[dateKey(date) + ' ' + timeKey(mins)] || 'free';
+    const st = slotStatus[dateKey(date) + ' ' + timeKey(mins)] || 'free';
+    return st === 'pending-local' ? 'pending' : st;
   }
-  fetch('bookings.json?t=' + Date.now(), { cache: 'no-store' })
-    .then(res => res.ok ? res.json() : { slots: [] })
-    .then(data => {
-      (data.slots || []).forEach(s => {
+  function fetchSlots(url) {
+    return fetch(url, { cache: 'no-store' })
+      .then(res => res.ok ? res.json() : { slots: [] })
+      .then(data => data.slots || [])
+      .catch(() => []);
+  }
+  function loadStatuses() {
+    const sources = [fetchSlots('bookings.json?t=' + Date.now())];
+    if (BOOKING_API) sources.push(fetchSlots(BOOKING_API + '?t=' + Date.now()));
+    return Promise.all(sources).then(lists => {
+      const next = {};
+      [].concat(...lists).forEach(s => {
         if (!s || !s.date || !s.time) return;
         const st = String(s.status || '').toLowerCase();
-        if (st === 'pending' || st === 'booked') slotStatus[s.date + ' ' + s.time] = st;
+        const key = s.date + ' ' + s.time;
+        if (st === 'booked') next[key] = 'booked';
+        else if (st === 'pending' && next[key] !== 'booked') next[key] = 'pending';
       });
+      // Keep slots this visitor just requested until the sheet catches up
+      Object.keys(slotStatus).forEach(k => { if (!next[k] && slotStatus[k] === 'pending-local') next[k] = 'pending-local'; });
+      slotStatus = next;
       liveCalendars.forEach(fn => fn());
-    })
-    .catch(() => {});
+    });
+  }
+  loadStatuses();
 
   function formatTime(mins) {
     const h = Math.floor(mins / 60), m = mins % 60;
@@ -161,14 +181,16 @@
       });
       container.querySelectorAll('.cal-slot:not([disabled])').forEach(btn => {
         btn.addEventListener('click', () => {
-          renderConfirm(dateLabel, formatTime(parseInt(btn.dataset.mins, 10)));
+          renderConfirm(dateLabel, parseInt(btn.dataset.mins, 10));
         });
       });
     }
 
     // A tap on a time slot doesn't commit right away — show a confirm/back
     // screen first so an accidental tap never books the wrong time.
-    function renderConfirm(dateLabel, timeLabel) {
+    function renderConfirm(dateLabel, mins) {
+      const timeLabel = formatTime(mins);
+      const pick = { dateLabel: dateLabel, timeLabel: timeLabel, date: dateKey(selectedDate), time: timeKey(mins) };
       container.innerHTML = `
         <div class="cal-confirm">
           <div class="cal-confirm-label">Confirm this time?</div>
@@ -182,7 +204,7 @@
       // Scoped to this widget's own container — createCalendarWidget can have
       // multiple independent instances alive in the DOM at once (sidebar preview,
       // booking form), so a global getElementById could grab the wrong instance.
-      container.querySelector('.cal-confirm-btn').addEventListener('click', () => onPick(dateLabel, timeLabel));
+      container.querySelector('.cal-confirm-btn').addEventListener('click', () => onPick(pick));
       container.querySelector('.cal-back-btn').addEventListener('click', render);
     }
     render();
@@ -195,9 +217,11 @@
   function openSchedule() {
     closeMenu();
     document.getElementById('scheduleModal').classList.add('show');
-    createCalendarWidget(document.getElementById('calScheduleContainer'), function(dateLabel, timeLabel) {
+    loadStatuses();
+    createCalendarWidget(document.getElementById('calScheduleContainer'), function(pick) {
       closeSchedule();
-      openModal('Session request — ' + dateLabel + ' at ' + timeLabel);
+      openModal('Session request — ' + pick.dateLabel + ' at ' + pick.timeLabel);
+      preselectedPick = pick; // skip picking the time a second time
     }, 'Confirm & start booking');
   }
   function closeSchedule() {
@@ -212,6 +236,8 @@
   // a one-time confirmation click on the coach's email the very first time
   // it's used.
   const BOOKING_EMAIL = 'coachchucho@gmail.com';
+
+  let preselectedPick = null;
 
   function submitBooking(e) {
     e.preventDefault();
@@ -229,48 +255,94 @@
       notes: document.getElementById('notes').value
     };
 
-    createCalendarWidget(document.getElementById('calBookingContainer'), function(dateLabel, timeLabel) {
-      sendBookingRequest(bookingInfo, dateLabel, timeLabel);
+    bookingInfo.website = (document.getElementById('website') || {}).value || '';
+
+    if (preselectedPick) {
+      const pick = preselectedPick;
+      preselectedPick = null;
+      sendBookingRequest(bookingInfo, pick);
+      return;
+    }
+    loadStatuses();
+    createCalendarWidget(document.getElementById('calBookingContainer'), function(pick) {
+      sendBookingRequest(bookingInfo, pick);
     }, 'Confirm & send request');
   }
 
-  function sendBookingRequest(info, dateLabel, timeLabel) {
+  function sendBookingRequest(info, pick) {
     const container = document.getElementById('calBookingContainer');
+    container.style.display = '';
     container.innerHTML = '<div class="step2-hint">Sending your request…</div>';
 
-    fetch('https://formsubmit.co/ajax/' + BOOKING_EMAIL, {
+    const showConfirmed = () => {
+      slotStatus[pick.date + ' ' + pick.time] = slotStatus[pick.date + ' ' + pick.time] || 'pending-local';
+      liveCalendars.forEach(fn => fn());
+      container.style.display = 'none';
+      const confirmed = document.getElementById('bookingConfirmed');
+      confirmed.textContent = '✓ Requested ' + pick.dateLabel + ' at ' + pick.timeLabel + " — this time now shows as pending. Coach Felipe will reach out to confirm.";
+      confirmed.style.display = 'block';
+    };
+    const showTaken = () => {
+      slotStatus[pick.date + ' ' + pick.time] = 'pending';
+      container.innerHTML = '';
+      const msg = document.createElement('div');
+      msg.className = 'step2-hint';
+      msg.style.marginBottom = '12px';
+      msg.textContent = 'Sorry — ' + pick.dateLabel + ' at ' + pick.timeLabel + ' was just requested by another family. Please pick another time.';
+      const cal = document.createElement('div');
+      container.appendChild(msg);
+      container.appendChild(cal);
+      createCalendarWidget(cal, p => sendBookingRequest(info, p), 'Confirm & send request');
+    };
+    const showError = () => {
+      container.innerHTML = '<div class="step2-hint" style="margin-bottom:16px;">Something went wrong sending your request. Please try again below, or message Coach Felipe on Instagram.</div>';
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'send-btn';
+      retryBtn.textContent = 'Try again';
+      retryBtn.addEventListener('click', () => sendBookingRequest(info, pick));
+      container.appendChild(retryBtn);
+    };
+
+    const payload = Object.assign({}, info, {
+      date: pick.date, time: pick.time, dateLabel: pick.dateLabel, timeLabel: pick.timeLabel
+    });
+
+    if (BOOKING_API) {
+      // text/plain keeps this a "simple" request, which Google Apps Script accepts from any site
+      fetch(BOOKING_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
+        .then(res => res.json())
+        .then(r => {
+          if (r && r.ok) showConfirmed();
+          else if (r && r.taken) showTaken();
+          else throw new Error('rejected');
+        })
+        .catch(() => sendViaEmail(payload).then(showConfirmed, showError));
+    } else {
+      sendViaEmail(payload).then(showConfirmed, showError);
+    }
+  }
+
+  // Backup path: emails the request through FormSubmit.co if the sheet isn't connected.
+  function sendViaEmail(p) {
+    if (p.website) return Promise.resolve();
+    return fetch('https://formsubmit.co/ajax/' + BOOKING_EMAIL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({
-        _subject: 'New booking request — ' + info.plan,
-        Plan: info.plan,
-        'Requested date': dateLabel,
-        'Requested time': timeLabel,
-        "Kid's name": info.kidsName,
-        "Kid's age": info.kidsAge,
-        'Position(s)': info.positions,
-        "Parent's name": info.parentName,
-        "Parent's phone": info.phone,
-        "Parent's email": info.email,
-        'Notes': info.notes || '(none)'
+        _subject: 'New booking request — ' + p.plan,
+        Plan: p.plan,
+        'Requested date': p.dateLabel,
+        'Requested time': p.timeLabel,
+        "Kid's name": p.kidsName,
+        "Kid's age": p.kidsAge,
+        'Position(s)': p.positions,
+        "Parent's name": p.parentName,
+        "Parent's phone": p.phone,
+        "Parent's email": p.email,
+        'Notes': p.notes || '(none)'
       })
-    })
-      .then(res => { if (!res.ok) throw new Error('request failed'); })
-      .then(() => {
-        container.style.display = 'none';
-        const confirmed = document.getElementById('bookingConfirmed');
-        confirmed.textContent = '✓ Requested ' + dateLabel + ' at ' + timeLabel + " — we've emailed the coach, and you'll hear back to confirm.";
-        confirmed.style.display = 'block';
-      })
-      .catch(() => {
-        container.innerHTML = '<div class="step2-hint" style="margin-bottom:16px;">Something went wrong sending your request. Please call or text directly to confirm, or try again below.</div>';
-        const retryBtn = document.createElement('button');
-        retryBtn.type = 'button';
-        retryBtn.className = 'send-btn';
-        retryBtn.textContent = 'Try again';
-        retryBtn.addEventListener('click', () => sendBookingRequest(info, dateLabel, timeLabel));
-        container.appendChild(retryBtn);
-      });
+    }).then(res => { if (!res.ok) throw new Error('request failed'); });
   }
   document.getElementById('bookingModal')?.addEventListener('click', function(e) {
     if (e.target === this) closeModal();
