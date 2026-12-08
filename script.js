@@ -6,9 +6,39 @@
     document.getElementById('sidebar').classList.remove('open');
     document.getElementById('overlay').classList.remove('show');
   }
+  // ====== BOOKING: CALENDLY ======
+  // Every "Book" button and the Schedule menu item open this Calendly page.
+  // To change the booking link later, edit just this one line:
+  const CALENDLY_URL = 'https://calendly.com/felipe-gsasoccer/30min';
+
+  // Load Calendly's popup widget once.
+  (function loadCalendly() {
+    if (document.getElementById('calendly-widget-css')) return;
+    const css = document.createElement('link');
+    css.id = 'calendly-widget-css';
+    css.rel = 'stylesheet';
+    css.href = 'https://assets.calendly.com/assets/external/widget.css';
+    document.head.appendChild(css);
+    const js = document.createElement('script');
+    js.src = 'https://assets.calendly.com/assets/external/widget.js';
+    js.async = true;
+    document.head.appendChild(js);
+  })();
+
+  function openCalendly(plan) {
+    let url = CALENDLY_URL + (CALENDLY_URL.indexOf('?') === -1 ? '?' : '&') + 'hide_gdpr_banner=1';
+    // The plan the parent picked shows in the booking's details in Calendly.
+    if (plan) url += '&utm_source=website&utm_content=' + encodeURIComponent(plan);
+    if (window.Calendly && typeof window.Calendly.initPopupWidget === 'function') {
+      window.Calendly.initPopupWidget({ url: url });
+    } else {
+      window.open(url, '_blank', 'noopener'); // widget not loaded yet: open the page in a new tab
+    }
+    return false;
+  }
+
   function openModal(plan) {
-    document.getElementById('planLabel').textContent = plan;
-    document.getElementById('bookingModal').classList.add('show');
+    openCalendly(plan);
   }
   function closeModal() {
     document.getElementById('bookingModal').classList.remove('show');
@@ -215,6 +245,11 @@
 
   // Sidebar "Calendar" — schedule preview with a book-this-slot shortcut
   function openSchedule() {
+    closeMenu();
+    openCalendly();
+  }
+  // Old built-in schedule picker, kept in case you switch back from Calendly.
+  function openScheduleLegacy() {
     closeMenu();
     document.getElementById('scheduleModal').classList.add('show');
     loadStatuses();
