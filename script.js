@@ -331,7 +331,7 @@
       liveCalendars.forEach(fn => fn());
       container.style.display = 'none';
       const confirmed = document.getElementById('bookingConfirmed');
-      confirmed.textContent = '✓ Requested ' + pick.dateLabel + ' at ' + pick.timeLabel + " — this time now shows as pending. Coach Felipe will reach out to confirm.";
+      confirmed.textContent = '✓ Requested ' + pick.dateLabel + ' at ' + pick.timeLabel + " — this time now shows as pending. Coach Chucho will reach out to confirm.";
       confirmed.style.display = 'block';
     };
     const showTaken = () => {
@@ -347,7 +347,7 @@
       createCalendarWidget(cal, p => sendBookingRequest(info, p), 'Confirm & send request');
     };
     const showError = () => {
-      container.innerHTML = '<div class="step2-hint" style="margin-bottom:16px;">Something went wrong sending your request. Please try again below, or message Coach Felipe on Instagram.</div>';
+      container.innerHTML = '<div class="step2-hint" style="margin-bottom:16px;">Something went wrong sending your request. Please try again below, or message Coach Chucho on Instagram.</div>';
       const retryBtn = document.createElement('button');
       retryBtn.type = 'button';
       retryBtn.className = 'send-btn';
@@ -610,7 +610,7 @@
     btn.textContent = 'Sending…';
 
     const done = () => {
-      document.getElementById('reviewDoneMsg').textContent = "✓ Thanks, " + data.name + "! Coach Felipe will read your review and it'll appear here once it's approved.";
+      document.getElementById('reviewDoneMsg').textContent = "✓ Thanks, " + data.name + "! Coach Chucho will read your review and it'll appear here once it's approved.";
       document.getElementById('reviewStep1').style.display = 'none';
       document.getElementById('reviewDone').style.display = 'block';
       form.reset();
