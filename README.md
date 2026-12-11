@@ -1,4 +1,4 @@
-# Coach Felipe Elite Training
+# Coach Chucho Soccer Training
 
 Private 1-on-1 and small group soccer training, U-6 through U-16.
 
