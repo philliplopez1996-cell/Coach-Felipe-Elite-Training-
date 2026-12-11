@@ -767,7 +767,7 @@
     }
     /* Photo carousel: swipe, or use the arrows (they hide at the ends) */
     .photo-gallery {
-      scroll-behavior: smooth;
+      scroll-snap-type: none;
       scrollbar-width: none;
       overscroll-behavior-x: contain;
     }

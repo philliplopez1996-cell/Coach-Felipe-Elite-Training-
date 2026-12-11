@@ -526,6 +526,45 @@
     window.addEventListener('resize', updateArrows);
     gallery.querySelectorAll('img').forEach((img) => img.addEventListener('load', updateArrows));
     updateArrows();
+
+    // Drift by itself; pause while a parent hovers, touches, uses the arrows
+    // or has a photo open full screen, then pick up again a few seconds later.
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) return;
+    const SPEED = 32; // pixels per second
+    let hovering = false;
+    let pausedUntil = 0;
+    let pos = gallery.scrollLeft;
+    let lastTime = null;
+    function pauseFor(ms) { pausedUntil = Math.max(pausedUntil, performance.now() + ms); }
+    wrap.addEventListener('mouseenter', () => { hovering = true; });
+    wrap.addEventListener('mouseleave', () => { hovering = false; pauseFor(1200); });
+    gallery.addEventListener('touchstart', () => pauseFor(4000), { passive: true });
+    gallery.addEventListener('touchmove', () => pauseFor(4000), { passive: true });
+    gallery.addEventListener('pointerdown', () => pauseFor(4000));
+    gallery.addEventListener('wheel', () => pauseFor(4000), { passive: true });
+    gallery.addEventListener('focusin', () => pauseFor(6000));
+    prev.addEventListener('click', () => pauseFor(5000));
+    next.addEventListener('click', () => pauseFor(5000));
+    function drift(now) {
+      const dt = lastTime === null ? 0 : Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+      const paused = hovering || now < pausedUntil ||
+        document.body.classList.contains('lightbox-open') || document.hidden;
+      const max = gallery.scrollWidth - gallery.clientWidth;
+      if (paused || max <= 0) {
+        pos = gallery.scrollLeft;
+      } else {
+        pos += SPEED * dt;
+        if (pos >= max - 1) {
+          pos = 0;
+          pauseFor(1500); // short rest at the first photo before drifting again
+        }
+        gallery.scrollLeft = pos;
+      }
+      requestAnimationFrame(drift);
+    }
+    requestAnimationFrame(drift);
   });
 
   // Full-screen photo viewer: tap a gallery photo to see it larger.
