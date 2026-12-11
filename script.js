@@ -291,6 +291,33 @@
   // it's used.
   const BOOKING_EMAIL = 'coachchucho@gmail.com';
 
+  // Sends one message through FormSubmit and always settles: 'sent' when FormSubmit
+  // confirms it, 'slow' when it hasn't answered after 20 seconds (it can be slow,
+  // and the email often still arrives), or throws when it reports a failure.
+  function postToFormSubmit(fields) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; if (ctrl) ctrl.abort(); }, 20000);
+    const request = fetch('https://formsubmit.co/ajax/' + BOOKING_EMAIL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(Object.assign({ _captcha: 'false', _template: 'table' }, fields)),
+      signal: ctrl ? ctrl.signal : undefined
+    })
+      .then(res => res.text().then(body => {
+        let json = null;
+        try { json = JSON.parse(body); } catch (err) { /* not JSON */ }
+        if (!res.ok || (json && (json.success === false || json.success === 'false'))) {
+          throw new Error((json && json.message) || 'request failed');
+        }
+        return 'sent';
+      }));
+    const slow = new Promise(resolve => setTimeout(() => resolve('slow'), 20500));
+    return Promise.race([request, slow])
+      .catch(err => { if (timedOut) return 'slow'; throw err; })
+      .finally(() => clearTimeout(timer));
+  }
+
   let preselectedPick = null;
 
   function submitBooking(e) {
@@ -380,10 +407,7 @@
   // Backup path: emails the request through FormSubmit.co if the sheet isn't connected.
   function sendViaEmail(p) {
     if (p.website) return Promise.resolve();
-    return fetch('https://formsubmit.co/ajax/' + BOOKING_EMAIL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({
+    return postToFormSubmit({
         _subject: 'New booking request — ' + p.plan,
         Plan: p.plan,
         'Requested date': p.dateLabel,
@@ -395,8 +419,7 @@
         "Parent's phone": p.phone,
         "Parent's email": p.email,
         'Notes': p.notes || '(none)'
-      })
-    }).then(res => { if (!res.ok) throw new Error('request failed'); });
+    });
   }
   document.getElementById('bookingModal')?.addEventListener('click', function(e) {
     if (e.target === this) closeModal();
@@ -740,40 +763,38 @@
     btn.disabled = true;
     btn.textContent = 'Sending…';
 
+    const resetBtn = (label) => {
+      btn.disabled = false;
+      btn.textContent = label || 'Send review';
+    };
     const done = () => {
-      document.getElementById('reviewDoneMsg').textContent = "✓ Thanks, " + data.name + "! Coach Chucho will read your review and it'll appear here once it's approved.";
+      document.getElementById('reviewDoneMsg').textContent = '✓ Thanks, ' + data.name + "! Your review was sent. Coach Chucho will read it, and it'll show up here once it's approved.";
       document.getElementById('reviewStep1').style.display = 'none';
       document.getElementById('reviewDone').style.display = 'block';
+      clearInline(form);
       form.reset();
-      btn.disabled = false;
-      btn.textContent = 'Send review';
+      resetBtn();
+    };
+    const slow = () => {
+      resetBtn();
+      alertInline(form, 'This is taking longer than usual. Your review may already be on its way, so please wait a minute before you try again.');
     };
     const fail = () => {
-      btn.disabled = false;
-      btn.textContent = 'Try again';
-      alertInline(form, 'Something went wrong sending your review. Please try again.');
-    };
-    const viaEmail = () => {
-      if (data.website) return Promise.resolve();
-      return fetch('https://formsubmit.co/ajax/' + BOOKING_EMAIL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({
-          _subject: 'New review from ' + data.name + ' (' + data.stars + ' stars)',
-          Name: data.name, Player: data.player || '(not given)', Stars: data.stars,
-          Review: data.text, Email: data.email || '(not given)', 'OK to show on site': data.consent ? 'yes' : 'no'
-        })
-      }).then(res => { if (!res.ok) throw new Error('failed'); });
+      resetBtn('Try again');
+      alertInline(form, 'Something went wrong sending your review. Please try again, or message Coach Chucho on Instagram.');
     };
 
-    if (BOOKING_API) {
-      fetch(BOOKING_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data) })
-        .then(res => res.json())
-        .then(r => { if (r && r.ok) done(); else throw new Error('rejected'); })
-        .catch(() => viaEmail().then(done, fail));
-    } else {
-      viaEmail().then(done, fail);
-    }
+    if (data.website) { done(); return; }
+    clearInline(form);
+    postToFormSubmit({
+      _subject: 'New review from ' + data.name + ' (' + data.stars + ' stars)',
+      Name: data.name, Player: data.player || '(not given)', Stars: data.stars,
+      Review: data.text, Email: data.email || '(not given)', 'OK to show on site': data.consent ? 'yes' : 'no'
+    }).then(result => (result === 'sent' ? done() : slow()), fail);
+  }
+  function clearInline(form) {
+    const el = form.querySelector('.form-error');
+    if (el) el.remove();
   }
   function alertInline(form, msg) {
     let el = form.querySelector('.form-error');
