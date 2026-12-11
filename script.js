@@ -490,47 +490,43 @@
   }
   requestAnimationFrame(animateBalls);
 
-  // Photo showcase
-  const showcase = document.getElementById('photoShowcase');
-  if (showcase) {
-    if (window.matchMedia('(max-width: 768px)').matches) {
-      // Mobile: fade one photo in/out at a time in a fixed-height stage — no horizontal
-      // spillover and no growth in page height.
-      const photos = Array.from(showcase.querySelectorAll('.gallery-photo'));
-      let activeIndex = 0;
-      if (photos.length) {
-        photos[0].classList.add('active');
-        setInterval(() => {
-          photos[activeIndex].classList.remove('active');
-          activeIndex = (activeIndex + 1) % photos.length;
-          photos[activeIndex].classList.add('active');
-        }, 2600);
-      }
-    } else {
-      // Desktop/tablet: drifts left to right, pauses when a parent scrolls it manually
-      let autoScroll = true;
-      let resumeTimer;
-      showcase.scrollLeft = showcase.scrollWidth - showcase.clientWidth;
-      function driftShowcase() {
-        if (autoScroll) {
-          showcase.scrollLeft -= 0.6;
-          if (showcase.scrollLeft <= 0) {
-            showcase.scrollLeft = showcase.scrollWidth - showcase.clientWidth;
-          }
-        }
-        requestAnimationFrame(driftShowcase);
-      }
-      requestAnimationFrame(driftShowcase);
-      function pauseShowcase() {
-        autoScroll = false;
-        clearTimeout(resumeTimer);
-        resumeTimer = setTimeout(() => { autoScroll = true; }, 3000);
-      }
-      showcase.addEventListener('pointerdown', pauseShowcase);
-      showcase.addEventListener('wheel', pauseShowcase, { passive: true });
-      showcase.addEventListener('touchstart', pauseShowcase, { passive: true });
+  // Photo galleries: swipe on a phone, or use the arrows. Each arrow hides at the first/last photo.
+  document.querySelectorAll('.photo-gallery').forEach((gallery) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'carousel';
+    gallery.parentNode.insertBefore(wrap, gallery);
+    const chevron = (d) => '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="' + d + '"/></svg>';
+    const prev = document.createElement('button');
+    prev.type = 'button';
+    prev.className = 'carousel-btn prev';
+    prev.setAttribute('aria-label', 'Previous photo');
+    prev.innerHTML = chevron('15 18 9 12 15 6');
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.className = 'carousel-btn next';
+    next.setAttribute('aria-label', 'Next photo');
+    next.innerHTML = chevron('9 18 15 12 9 6');
+    wrap.appendChild(prev);
+    wrap.appendChild(gallery);
+    wrap.appendChild(next);
+
+    function step() {
+      const photo = gallery.querySelector('.gallery-photo');
+      const gap = parseFloat(getComputedStyle(gallery).columnGap) || 16;
+      return photo ? photo.getBoundingClientRect().width + gap : gallery.clientWidth * 0.8;
     }
-  }
+    function updateArrows() {
+      const max = gallery.scrollWidth - gallery.clientWidth;
+      prev.classList.toggle('is-hidden', gallery.scrollLeft <= 4);
+      next.classList.toggle('is-hidden', gallery.scrollLeft >= max - 4);
+    }
+    prev.addEventListener('click', () => gallery.scrollBy({ left: -step(), behavior: 'smooth' }));
+    next.addEventListener('click', () => gallery.scrollBy({ left: step(), behavior: 'smooth' }));
+    gallery.addEventListener('scroll', updateArrows, { passive: true });
+    window.addEventListener('resize', updateArrows);
+    gallery.querySelectorAll('img').forEach((img) => img.addEventListener('load', updateArrows));
+    updateArrows();
+  });
 
   // Scroll reveal — sections fade/slide in as they enter the viewport
   const revealObserver = new IntersectionObserver((entries) => {

@@ -765,13 +765,37 @@
       border: 1px solid rgba(198,255,61,0.2);
       box-shadow: 0 12px 30px rgba(0,0,0,0.35);
     }
-    .photo-gallery.auto-scroll {
-      cursor: grab;
-      scroll-snap-type: none;
+    /* Photo carousel: swipe, or use the arrows (they hide at the ends) */
+    .photo-gallery {
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
     }
-    .photo-gallery.auto-scroll:active {
-      cursor: grabbing;
+    .photo-gallery::-webkit-scrollbar { display: none; }
+    .carousel { position: relative; }
+    .carousel-btn {
+      position: absolute;
+      top: calc(50% - 5px);
+      transform: translateY(-50%);
+      z-index: 2;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(198,255,61,0.55);
+      background: rgba(10,12,8,0.8);
+      color: var(--lime);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+      transition: opacity 0.25s ease, background 0.2s ease;
     }
+    .carousel-btn:hover { background: rgba(198,255,61,0.18); }
+    .carousel-btn:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+    .carousel-btn.prev { left: -8px; }
+    .carousel-btn.next { right: -8px; }
+    .carousel-btn.is-hidden { opacity: 0; pointer-events: none; }
     .gallery-photo.placeholder {
       display: flex;
       align-items: center;
@@ -1151,28 +1175,12 @@
       }
       .hero-photo-card { max-width: 100%; padding: 24px; }
 
-      /* Photo showcase: fade one photo at a time instead of a wide horizontal strip,
-         so it never spills past the screen edge or grows the page's height */
-      .photo-gallery.auto-scroll {
-        position: relative;
-        display: block;
-        height: 62vw;
-        max-height: 260px;
-        overflow: hidden;
-        padding: 0;
-        cursor: default;
-      }
-      .photo-gallery.auto-scroll .gallery-photo {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        opacity: 0;
-        transition: opacity 1.1s ease;
-      }
-      .photo-gallery.auto-scroll .gallery-photo.active {
-        opacity: 1;
-      }
+      /* Photo carousel on phones: one photo at a time, next one peeking in */
+      .photo-gallery { gap: 12px; padding: 6px 2px 14px; }
+      .gallery-photo { width: 84%; height: auto; }
+      .carousel-btn { width: 40px; height: 40px; }
+      .carousel-btn.prev { left: 4px; }
+      .carousel-btn.next { right: 4px; }
 
       /* Ensure images don't overflow on mobile */
       img {
