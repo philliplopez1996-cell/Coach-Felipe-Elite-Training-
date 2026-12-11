@@ -779,9 +779,10 @@
       resetBtn();
       alertInline(form, 'This is taking longer than usual. Your review may already be on its way, so please wait a minute before you try again.');
     };
-    const fail = () => {
+    const fail = (err) => {
       resetBtn('Try again');
-      alertInline(form, 'Something went wrong sending your review. Please try again, or message Coach Chucho on Instagram.');
+      const detail = /[?&]debug/.test(location.search) && err ? ' [' + (err.name || '') + ': ' + (err.message || '') + ']' : '';
+      alertInline(form, 'Something went wrong sending your review. Please try again, or message Coach Chucho on Instagram.' + detail);
     };
 
     if (data.website) { done(); return; }
