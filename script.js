@@ -26,16 +26,18 @@
   })();
 
   // "Which session are you booking?" is the 2nd question on the Calendly form (a2).
-  // The answers below must match the Calendly choices word for word. If you rename,
-  // reorder or add questions in Calendly, update these lines to match.
+  // Calendly pre-picks a radio answer by its position in the list (1 = first choice):
+  //   1 Single session, 2 5 sessions, 3 10 sessions, 4 Small group sessions,
+  //   5 Evaluation ( first time )
+  // If you add, remove or reorder questions or choices in Calendly, update these numbers.
   const CALENDLY_SESSION_QUESTION = 'a2';
   function sessionForPlan(plan) {
     if (!plan) return '';
-    if (plan.indexOf('Evaluation') === 0) return 'Evaluation ( first time )';
-    if (plan.indexOf('Small Group') === 0) return 'Small group sessions';
-    if (plan.indexOf('1-on-1 10-Session') === 0) return '10 sessions';
-    if (plan.indexOf('1-on-1 5-Session') === 0) return '5 sessions';
-    if (plan.indexOf('1-on-1 Single') === 0) return 'Single session';
+    if (plan.indexOf('Evaluation') === 0) return '5';
+    if (plan.indexOf('Small Group') === 0) return '4';
+    if (plan.indexOf('1-on-1 10-Session') === 0) return '3';
+    if (plan.indexOf('1-on-1 5-Session') === 0) return '2';
+    if (plan.indexOf('1-on-1 Single') === 0) return '1';
     return ''; // e.g. Camp "Notify me": parent picks on the form
   }
 
