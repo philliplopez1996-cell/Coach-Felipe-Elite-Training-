@@ -528,6 +528,100 @@
     updateArrows();
   });
 
+  // Full-screen photo viewer: tap a gallery photo to see it larger.
+  // Swipe or use the arrows to move; tap outside the photo, the X or Escape to close.
+  (function () {
+    const galleries = Array.from(document.querySelectorAll('.photo-gallery'));
+    if (!galleries.length) return;
+    const chevron = (d) => '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="' + d + '"/></svg>';
+    const box = document.createElement('div');
+    box.className = 'lightbox';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', 'Photo viewer');
+    box.innerHTML =
+      '<button type="button" class="lightbox-close" aria-label="Close photo">' +
+        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>' +
+      '<button type="button" class="lightbox-btn prev" aria-label="Previous photo">' + chevron('15 18 9 12 15 6') + '</button>' +
+      '<img class="lightbox-img" alt="">' +
+      '<button type="button" class="lightbox-btn next" aria-label="Next photo">' + chevron('9 18 15 12 9 6') + '</button>' +
+      '<div class="lightbox-count" aria-live="polite"></div>';
+    document.body.appendChild(box);
+    const img = box.querySelector('.lightbox-img');
+    const prev = box.querySelector('.lightbox-btn.prev');
+    const next = box.querySelector('.lightbox-btn.next');
+    const closeBtn = box.querySelector('.lightbox-close');
+    const count = box.querySelector('.lightbox-count');
+    let photos = [];
+    let index = 0;
+    let lastFocus = null;
+
+    function show(i) {
+      index = Math.max(0, Math.min(photos.length - 1, i));
+      img.src = photos[index].currentSrc || photos[index].src;
+      img.alt = photos[index].alt || '';
+      prev.classList.toggle('is-hidden', index === 0);
+      next.classList.toggle('is-hidden', index === photos.length - 1);
+      count.textContent = (index + 1) + ' / ' + photos.length;
+    }
+    function open(list, i) {
+      photos = list;
+      lastFocus = document.activeElement;
+      show(i);
+      box.classList.add('open');
+      document.body.classList.add('lightbox-open');
+      closeBtn.focus();
+    }
+    function close() {
+      box.classList.remove('open');
+      document.body.classList.remove('lightbox-open');
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+
+    galleries.forEach((gallery) => {
+      const list = Array.from(gallery.querySelectorAll('img.gallery-photo'));
+      list.forEach((photo, i) => {
+        photo.setAttribute('tabindex', '0');
+        photo.setAttribute('role', 'button');
+        photo.setAttribute('aria-label', 'View larger: ' + (photo.alt || 'photo'));
+        photo.addEventListener('click', () => open(list, i));
+        photo.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(list, i); }
+        });
+      });
+    });
+
+    prev.addEventListener('click', (e) => { e.stopPropagation(); show(index - 1); });
+    next.addEventListener('click', (e) => { e.stopPropagation(); show(index + 1); });
+    closeBtn.addEventListener('click', (e) => { e.stopPropagation(); close(); });
+    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+    document.addEventListener('keydown', (e) => {
+      if (!box.classList.contains('open')) return;
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowLeft') show(index - 1);
+      else if (e.key === 'ArrowRight') show(index + 1);
+      else if (e.key === 'Tab') {
+        const items = [closeBtn, prev, next].filter((b) => !b.classList.contains('is-hidden'));
+        const pos = items.indexOf(document.activeElement);
+        e.preventDefault();
+        items[(pos + (e.shiftKey ? items.length - 1 : 1)) % items.length].focus();
+      }
+    });
+
+    // Swipe left/right on a phone
+    let startX = null, startY = null;
+    box.addEventListener('touchstart', (e) => {
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+    }, { passive: true });
+    box.addEventListener('touchend', (e) => {
+      if (startX === null) return;
+      const dx = e.changedTouches[0].clientX - startX;
+      const dy = e.changedTouches[0].clientY - startY;
+      startX = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(index + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+  })();
+
   // Scroll reveal — sections fade/slide in as they enter the viewport
   const revealObserver = new IntersectionObserver((entries) => {
     entries.forEach(entry => {

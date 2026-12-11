@@ -808,6 +808,71 @@
       text-transform: uppercase;
     }
 
+    /* Full-screen photo viewer */
+    .gallery-photo[role="button"] { cursor: zoom-in; }
+    .gallery-photo[role="button"]:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+    body.lightbox-open { overflow: hidden; }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 70px;
+      background: rgba(4,6,3,0.94);
+      touch-action: pan-y;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox-img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+      user-select: none;
+    }
+    .lightbox-btn, .lightbox-close {
+      position: absolute;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1px solid rgba(198,255,61,0.55);
+      background: rgba(10,12,8,0.8);
+      color: var(--lime);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: opacity 0.25s ease, background 0.2s ease;
+    }
+    .lightbox-btn:hover, .lightbox-close:hover { background: rgba(198,255,61,0.18); }
+    .lightbox-btn:focus-visible, .lightbox-close:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+    .lightbox-btn { top: 50%; transform: translateY(-50%); }
+    .lightbox-btn.prev { left: 12px; }
+    .lightbox-btn.next { right: 12px; }
+    .lightbox-btn.is-hidden { opacity: 0; pointer-events: none; }
+    .lightbox-close { top: 14px; right: 14px; }
+    .lightbox-count {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #C9D1D9;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+    }
+    @media (max-width: 768px) {
+      .lightbox { padding: 70px 10px 60px; }
+      .lightbox-btn { top: auto; bottom: 10px; transform: none; width: 44px; height: 44px; }
+      .lightbox-btn.prev { left: 16px; }
+      .lightbox-btn.next { right: 16px; }
+      .lightbox-count { bottom: 22px; }
+    }
+
     /* ── ABOUT PAGE CTA ── */
     .about-cta {
       max-width: 620px;
