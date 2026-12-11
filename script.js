@@ -25,10 +25,27 @@
     document.head.appendChild(js);
   })();
 
+  // "Which session are you booking?" is the 2nd question on the Calendly form (a2).
+  // The answers below must match the Calendly choices word for word. If you rename,
+  // reorder or add questions in Calendly, update these lines to match.
+  const CALENDLY_SESSION_QUESTION = 'a2';
+  function sessionForPlan(plan) {
+    if (!plan) return '';
+    if (plan.indexOf('Evaluation') === 0) return 'Evaluation ( first time )';
+    if (plan.indexOf('Small Group') === 0) return 'Small group sessions';
+    if (plan.indexOf('1-on-1 10-Session') === 0) return '10 sessions';
+    if (plan.indexOf('1-on-1 5-Session') === 0) return '5 sessions';
+    if (plan.indexOf('1-on-1 Single') === 0) return 'Single session';
+    return ''; // e.g. Camp "Notify me": parent picks on the form
+  }
+
   function openCalendly(plan) {
     let url = CALENDLY_URL + (CALENDLY_URL.indexOf('?') === -1 ? '?' : '&') + 'hide_gdpr_banner=1';
     // The plan the parent picked shows in the booking's details in Calendly.
     if (plan) url += '&utm_source=website&utm_content=' + encodeURIComponent(plan);
+    // Pre-pick the answer to "Which session are you booking?" on the Calendly form.
+    const session = sessionForPlan(plan);
+    if (session) url += '&' + CALENDLY_SESSION_QUESTION + '=' + encodeURIComponent(session);
     if (window.Calendly && typeof window.Calendly.initPopupWidget === 'function') {
       window.Calendly.initPopupWidget({ url: url });
     } else {
