@@ -685,15 +685,21 @@
   })();
 
   // Scroll reveal — sections fade/slide in as they enter the viewport
-  const revealObserver = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('in-view');
-        revealObserver.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.15 });
-  document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+  // FIX: threshold 0.15 meant a section taller than ~6.7x the screen could never be 15% visible and stayed
+  // invisible. threshold 0 + a small bottom margin reveals any section as soon as its top edge enters the screen.
+  if ('IntersectionObserver' in window) {
+    const revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in-view');
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0, rootMargin: '0px 0px -10% 0px' });
+    document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+  } else {
+    document.querySelectorAll('.reveal').forEach(el => el.classList.add('in-view'));
+  }
 
   // ====== PARENT REVIEWS ======
   // Approved reviews come from the "Reviews" tab of the bookings sheet (via BOOKING_API).

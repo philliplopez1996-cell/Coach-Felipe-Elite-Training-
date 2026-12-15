@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>About | Coach Chucho Soccer Training</title>
-  <link rel="stylesheet" href="styles.css?v=15">
+  <link rel="stylesheet" href="styles.css?v=16">
+  <noscript><style>.reveal{opacity:1 !important;transform:none !important}</style></noscript>
 </head>
 <body>
 
@@ -13,9 +14,18 @@
 <div class="glow-orb orb-2" aria-hidden="true"></div>
 
 <!-- HAMBURGER -->
-<button class="hamburger" id="menuBtn" onclick="toggleMenu()">
+<button class="hamburger" id="menuBtn" onclick="toggleMenu()" aria-label="Open menu">
   <span></span><span></span><span></span>
 </button>
+
+<!-- SOCIALS (TOP RIGHT) -->
+<a href="https://www.instagram.com/coachchucho?igsh=MTRveW40eW95d3V5Yg%3D%3D&utm_source=qr" target="_blank" rel="noopener" class="social-top-btn" title="Instagram" aria-label="Coach Chucho on Instagram">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <rect x="2" y="2" width="20" height="20" rx="5"/>
+    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
+    <circle cx="17.5" cy="6.5" r="1.5"/>
+  </svg>
+</a>
 
 <!-- SIDEBAR -->
 <div class="sidebar" id="sidebar">
@@ -77,6 +87,21 @@
     <a href="programs.html" class="cta-btn">View Programs &amp; Pricing</a>
   </section>
 </div>
+
+<!-- FOOTER (same on every page) -->
+<footer class="site-footer">
+  <div class="footer-brand">Coach Chucho Soccer Training</div>
+  <p class="footer-tag">Private soccer coaching for young players · U-6 through U-18</p>
+  <nav class="footer-nav" aria-label="Footer">
+    <a href="index.html">Home</a>
+    <a href="programs.html">Programs &amp; Pricing</a>
+    <a href="about.html">About Me</a>
+    <a href="faq.html">FAQ</a>
+  </nav>
+  <a href="https://www.instagram.com/coachchucho?igsh=MTRveW40eW95d3V5Yg%3D%3D&utm_source=qr" target="_blank" rel="noopener" class="social-btn" title="Instagram" aria-label="Coach Chucho on Instagram">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><circle cx="17.5" cy="6.5" r="1.5"/></svg>
+  </a>
+</footer>
 
 <!-- SCHEDULE PREVIEW MODAL -->
 <div class="modal" id="scheduleModal">
@@ -152,6 +177,6 @@
   </div>
 </div>
 
-<script src="script.js?v=19"></script>
+<script src="script.js?v=20"></script>
 </body>
 </html>
